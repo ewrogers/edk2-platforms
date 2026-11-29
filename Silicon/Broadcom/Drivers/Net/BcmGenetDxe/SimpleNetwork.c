@@ -43,6 +43,7 @@ GenetSimpleNetworkStart (
   }
 
   Genet = GENET_PRIVATE_DATA_FROM_SNP_THIS (This);
+  GenetTrace ("snp-start-enter", Genet);
   if (Genet->SnpMode.State == EfiSimpleNetworkStarted) {
     return EFI_ALREADY_STARTED;
   } else if (Genet->SnpMode.State != EfiSimpleNetworkStopped) {
@@ -50,6 +51,7 @@ GenetSimpleNetworkStart (
   }
 
   Genet->SnpMode.State = EfiSimpleNetworkStarted;
+  GenetTrace ("snp-start-ready", Genet);
 
   return EFI_SUCCESS;
 }
@@ -79,6 +81,7 @@ GenetSimpleNetworkStop (
   }
 
   Genet = GENET_PRIVATE_DATA_FROM_SNP_THIS (This);
+  GenetTrace ("snp-stop-enter", Genet);
   if (Genet->SnpMode.State == EfiSimpleNetworkStopped) {
     return EFI_NOT_STARTED;
   } else if (Genet->SnpMode.State != EfiSimpleNetworkStarted) {
@@ -88,6 +91,7 @@ GenetSimpleNetworkStop (
   GenetDisableTxRx (Genet);
 
   Genet->SnpMode.State = EfiSimpleNetworkStopped;
+  GenetTrace ("snp-stop-ready", Genet);
   return EFI_SUCCESS;
 }
 
@@ -138,6 +142,7 @@ GenetSimpleNetworkInitialize (
   }
 
   Genet = GENET_PRIVATE_DATA_FROM_SNP_THIS (This);
+  GenetTrace ("snp-initialize-enter", Genet);
   if (Genet->SnpMode.State == EfiSimpleNetworkStopped) {
     return EFI_NOT_STARTED;
   } else if (Genet->SnpMode.State != EfiSimpleNetworkStarted) {
@@ -167,6 +172,7 @@ GenetSimpleNetworkInitialize (
   GenetEnableTxRx (Genet);
 
   Genet->SnpMode.State = EfiSimpleNetworkInitialized;
+  GenetTrace ("snp-initialize-ready", Genet);
 
   return EFI_SUCCESS;
 }
@@ -246,6 +252,7 @@ GenetSimpleNetworkShutdown (
   }
 
   Genet = GENET_PRIVATE_DATA_FROM_SNP_THIS (This);
+  GenetTrace ("snp-shutdown-enter", Genet);
   if (Genet->SnpMode.State == EfiSimpleNetworkStopped) {
     return EFI_NOT_STARTED;
   }
@@ -260,6 +267,7 @@ GenetSimpleNetworkShutdown (
   }
 
   Genet->SnpMode.State = EfiSimpleNetworkStarted;
+  GenetTrace ("snp-shutdown-ready", Genet);
 
   return EFI_SUCCESS;
 }

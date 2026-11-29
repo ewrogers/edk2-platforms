@@ -15,6 +15,8 @@
 #include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/NetLib.h>
+#include <Library/PrintLib.h>
+#include <Library/SerialPortLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Protocol/BcmGenetPlatformDevice.h>
@@ -23,6 +25,30 @@
 
 STATIC EFI_EVENT      mProtocolNotifyEvent;
 STATIC VOID           *mProtocolNotifyEventRegistration;
+
+VOID
+GenetTrace (
+  IN CONST CHAR8         *Phase,
+  IN GENET_PRIVATE_DATA  *Genet
+  )
+{
+  CHAR8    Message[160];
+  EFI_TPL  Tpl;
+  UINTN    Length;
+
+  Tpl = EfiGetCurrentTpl ();
+  Length = AsciiSPrint (
+             Message,
+             sizeof (Message),
+             "GENETTRACE phase=%a tpl=%u private=%p rx=%lx state=%u\r\n",
+             Phase,
+             Tpl,
+             Genet,
+             Genet != NULL ? Genet->RxBuffer : 0,
+             Genet != NULL ? Genet->SnpMode.State : 0
+             );
+  SerialPortWrite ((UINT8 *)Message, Length);
+}
 
 /**
   Tests to see if this driver supports a given controller.
@@ -92,6 +118,7 @@ GenetNotifyExitBootServices (
   VOID          *Context
   )
 {
+  GenetTrace ("exit-boot-services", (GENET_PRIVATE_DATA *)Context);
   GenetDisableTxRx ((GENET_PRIVATE_DATA *)Context);
 }
 
@@ -219,6 +246,7 @@ GenetDriverBindingStart (
   }
 
   Genet->ControllerHandle = ControllerHandle;
+  GenetTrace ("binding-started", Genet);
   return EFI_SUCCESS;
 
 FreeEvent:
@@ -272,6 +300,7 @@ GenetDriverBindingStop (
   }
 
   Genet = GENET_PRIVATE_DATA_FROM_SNP_THIS (SnpProtocol);
+  GenetTrace ("binding-stop-enter", Genet);
 
   ASSERT (Genet->ControllerHandle == ControllerHandle);
 
@@ -280,12 +309,16 @@ GenetDriverBindingStop (
                   &gEfiAdapterInformationProtocolGuid,  &Genet->Aip,
                   NULL);
   if (EFI_ERROR (Status)) {
+    GenetTrace ("binding-stop-uninstall-failed", Genet);
     return Status;
   }
+
+  GenetTrace ("binding-stop-uninstalled", Genet);
 
   Status = gBS->CloseEvent (Genet->ExitBootServicesEvent);
   ASSERT_EFI_ERROR (Status);
 
+  GenetTrace ("binding-stop-free", Genet);
   GenetDmaFree (Genet);
 
   Status = gBS->CloseProtocol (ControllerHandle,
@@ -297,6 +330,7 @@ GenetDriverBindingStop (
     return Status;
   }
 
+  GenetTrace ("binding-stop-release", Genet);
   FreePool (Genet);
 
   return EFI_SUCCESS;

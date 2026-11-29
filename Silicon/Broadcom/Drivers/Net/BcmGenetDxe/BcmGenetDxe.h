@@ -323,6 +323,12 @@ GenetDmaInitRings (
   IN GENET_PRIVATE_DATA *Genet
   );
 
+VOID
+GenetTrace (
+  IN CONST CHAR8        *Phase,
+  IN GENET_PRIVATE_DATA *Genet
+  );
+
 EFI_STATUS
 GenetDmaAlloc (
   IN GENET_PRIVATE_DATA *Genet

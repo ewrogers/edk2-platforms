@@ -44,6 +44,8 @@
   IoLib
   MemoryAllocationLib
   NetLib
+  PrintLib
+  SerialPortLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
