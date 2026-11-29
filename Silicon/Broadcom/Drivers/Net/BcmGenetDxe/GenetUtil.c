@@ -16,10 +16,6 @@
 
 #define GENET_PHY_RETRY     1000
 
-STATIC CONST
-EFI_PHYSICAL_ADDRESS   mDmaAddressLimit = FixedPcdGet64 (PcdDmaDeviceLimit) -
-                                          FixedPcdGet64 (PcdDmaDeviceOffset);
-
 /**
   Read a memory-mapped device CSR.
 
@@ -610,15 +606,21 @@ GenetDmaAlloc (
   IN GENET_PRIVATE_DATA   *Genet
   )
 {
-  EFI_STATUS              Status;
+  EFI_STATUS  Status;
+  UINTN       Pages;
+  VOID        *RxBuffer;
 
-  Genet->RxBuffer = mDmaAddressLimit;
-  Status = gBS->AllocatePages (AllocateMaxAddress, EfiBootServicesData,
-                  EFI_SIZE_TO_PAGES (GENET_MAX_PACKET_SIZE * GENET_DMA_DESC_COUNT),
-                  &Genet->RxBuffer);
+  Pages  = EFI_SIZE_TO_PAGES (GENET_MAX_PACKET_SIZE * GENET_DMA_DESC_COUNT);
+  Status = DmaAllocateBuffer (
+             EfiBootServicesData,
+             Pages,
+             &RxBuffer
+             );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR,
       "%a: Failed to allocate RX buffer: %r\n", __func__, Status));
+  } else {
+    Genet->RxBuffer = (EFI_PHYSICAL_ADDRESS)(UINTN)RxBuffer;
   }
   return Status;
 }
@@ -697,13 +699,15 @@ GenetDmaFree (
   IN GENET_PRIVATE_DATA *Genet
   )
 {
-  UINTN Idx;
+  UINTN  Idx;
+  UINTN  Pages;
 
   for (Idx = 0; Idx < GENET_DMA_DESC_COUNT; Idx++) {
     GenetDmaUnmapRxDescriptor (Genet, Idx);
   }
-  gBS->FreePages (Genet->RxBuffer,
-         EFI_SIZE_TO_PAGES (GENET_MAX_PACKET_SIZE * GENET_DMA_DESC_COUNT));
+
+  Pages = EFI_SIZE_TO_PAGES (GENET_MAX_PACKET_SIZE * GENET_DMA_DESC_COUNT);
+  DmaFreeBuffer (Pages, (VOID *)(UINTN)Genet->RxBuffer);
 }
 
 /**
