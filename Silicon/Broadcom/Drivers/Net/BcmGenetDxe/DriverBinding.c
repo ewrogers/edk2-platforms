@@ -229,6 +229,28 @@ FreeDevice:
   return Status;
 }
 
+/**
+  Releases a stopped controller after queued network notifications have run.
+
+  @param  Event    Deferred cleanup event.
+  @param  Context  GENET private data.
+
+**/
+STATIC
+VOID
+EFIAPI
+GenetDeferredCleanup (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  GENET_PRIVATE_DATA  *Genet;
+
+  Genet = (GENET_PRIVATE_DATA *)Context;
+  gBS->CloseEvent (Event);
+  GenetDmaFree (Genet);
+  FreePool (Genet);
+}
 
 /**
   Stops a device controller or a bus controller.
@@ -260,6 +282,8 @@ GenetDriverBindingStop (
 {
   EFI_SIMPLE_NETWORK_PROTOCOL     *SnpProtocol;
   GENET_PRIVATE_DATA              *Genet;
+  EFI_EVENT                       CleanupEvent;
+  EFI_STATUS                      CleanupStatus;
   EFI_STATUS                      Status;
 
   Status = gBS->HandleProtocol (ControllerHandle,
@@ -275,11 +299,23 @@ GenetDriverBindingStop (
 
   ASSERT (Genet->ControllerHandle == ControllerHandle);
 
+  Status = gBS->CreateEvent (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  GenetDeferredCleanup,
+                  Genet,
+                  &CleanupEvent
+                  );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
   Status = gBS->UninstallMultipleProtocolInterfaces (ControllerHandle,
                   &gEfiSimpleNetworkProtocolGuid,       &Genet->Snp,
                   &gEfiAdapterInformationProtocolGuid,  &Genet->Aip,
                   NULL);
   if (EFI_ERROR (Status)) {
+    gBS->CloseEvent (CleanupEvent);
     return Status;
   }
 
@@ -288,25 +324,22 @@ GenetDriverBindingStop (
   // shutdown path normally does this first, but DriverBindingStop() must also
   // be safe when it is called without a preceding shutdown.
   //
+  Genet->SnpMode.State = EfiSimpleNetworkStopped;
   GenetDisableTxRx (Genet);
 
   Status = gBS->CloseEvent (Genet->ExitBootServicesEvent);
   ASSERT_EFI_ERROR (Status);
-
-  GenetDmaFree (Genet);
 
   Status = gBS->CloseProtocol (ControllerHandle,
                                &gBcmGenetPlatformDeviceProtocolGuid,
                                This->DriverBindingHandle,
                                ControllerHandle);
   ASSERT_EFI_ERROR (Status);
-  if (EFI_ERROR (Status)) {
-    return Status;
-  }
 
-  FreePool (Genet);
+  CleanupStatus = gBS->SignalEvent (CleanupEvent);
+  ASSERT_EFI_ERROR (CleanupStatus);
 
-  return EFI_SUCCESS;
+  return EFI_ERROR (Status) ? Status : CleanupStatus;
 }
 
 EFI_DRIVER_BINDING_PROTOCOL mGenetDriverBinding = {
