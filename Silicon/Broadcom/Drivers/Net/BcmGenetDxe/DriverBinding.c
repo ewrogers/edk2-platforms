@@ -283,6 +283,13 @@ GenetDriverBindingStop (
     return Status;
   }
 
+  //
+  // Stop the DMA engines before releasing their descriptor buffers. The SNP
+  // shutdown path normally does this first, but DriverBindingStop() must also
+  // be safe when it is called without a preceding shutdown.
+  //
+  GenetDisableTxRx (Genet);
+
   Status = gBS->CloseEvent (Genet->ExitBootServicesEvent);
   ASSERT_EFI_ERROR (Status);
 
